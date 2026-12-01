@@ -28,6 +28,7 @@ flowchart LR
 | ADR Index | Log of architectural decisions (`001`–`005`) and status lifecycle | `5 Accepted, 0 Proposed` | [adr/README.md](./adr/README.md) |
 | Requirements | Functional (`FR`) and non-functional (`NFR`) specification frozen after spikes | `Frozen (Phase 0 Baseline)` | [requirements.md](./requirements.md) |
 | Threat Model | Trust boundaries, threat matrix, guardrails, and open security questions | `Accepted (Phase 0 Verified)` | [threat-model.md](./threat-model.md) |
+| Coding Standards | Go implementation patterns, fail-closed security rules, testing standards, and pre-PR checklist | `Active (Living Document)` | [coding-standards.md](./coding-standards.md) |
 | Benchmarks | Mini SWE-bench metrics, dataset spec, and local vs. cloud comparison tables | `Template (Pending Evidence)` | [benchmarks.md](./benchmarks.md) |
 
 ## Maintenance Rules
