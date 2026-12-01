@@ -50,7 +50,7 @@ pre-push:
   commands:
     go-test:
       run: >-
-        gcc --version >/dev/null 2>&1 && CGO_ENABLED=1 go test -short -race ./... || go test -short ./...
+        if command -v gcc >/dev/null 2>&1; then CGO_ENABLED=1 go test -short -race ./...; else go test -short ./...; fi
 
     # Uncomment when React + TypeScript dashboard in web/ is added in Phase 3:
     # web-typecheck:
