@@ -39,6 +39,12 @@ jobs:
             exit 1
           fi
 
+      - name: Run sqlc vet & diff
+        run: |
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+          sqlc vet
+          sqlc diff
+
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
@@ -64,6 +70,40 @@ jobs:
         env:
           CGO_ENABLED: "1"
         run: go test -short -race -v ./...
+
+  postgres-integration:
+    name: PostgreSQL Store Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: graft
+          POSTGRES_PASSWORD: graft
+          POSTGRES_DB: graft_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U graft -d graft_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run PostgreSQL store integration tests with race detector
+        env:
+          CGO_ENABLED: "1"
+          TEST_DATABASE_URL: postgres://graft:graft@127.0.0.1:5432/graft_test?sslmode=disable
+        run: go test -race -v ./internal/store/...
 
   secrets:
     name: Secret Scan (Gitleaks)
