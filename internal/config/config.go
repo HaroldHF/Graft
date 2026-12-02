@@ -465,6 +465,10 @@ func (l *envLoader) databaseURL() DSN {
 		l.err(errors.New("DATABASE_URL must use postgres:// or postgresql:// scheme with a non-empty host"))
 		return ""
 	}
+	if u.Fragment != "" || strings.Contains(u.Path, "@") || strings.Contains(u.RawQuery, "@") || strings.Contains(u.Host, "@") {
+		l.err(errors.New("DATABASE_URL must not contain unencoded fragments or '@' outside userinfo"))
+		return ""
+	}
 	if port := u.Port(); port != "" {
 		if err := validatePort(port, 1); err != nil {
 			l.errf("DATABASE_URL has invalid port: %w", err)

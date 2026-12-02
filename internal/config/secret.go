@@ -87,7 +87,10 @@ func (d DSN) MarshalText() ([]byte, error) {
 
 func redactDSN(raw string) string {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Host == "" || u.Opaque != "" {
+	if err != nil || u.Scheme == "" || u.Host == "" || u.Opaque != "" || u.Fragment != "" {
+		return redactedMask
+	}
+	if strings.Contains(u.Path, "@") || strings.Contains(u.RawQuery, "@") || strings.Contains(u.Host, "@") {
 		return redactedMask
 	}
 
