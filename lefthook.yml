@@ -22,10 +22,10 @@ pre-commit:
       glob: "*.go"
       run: golangci-lint run ./cmd/... ./internal/...
 
-    # Uncomment when sqlc.yaml and SQL migrations are added in Phase 1:
-    # sqlc-vet:
-    #   glob: "{*.sql,sqlc.yaml}"
-    #   run: sqlc vet
+    sqlc-vet:
+      priority: 4
+      glob: "{*.sql,sqlc.yaml,internal/store/db/*.go}"
+      run: sqlc vet && sqlc diff
 
     # Uncomment when React + TypeScript dashboard in web/ is added in Phase 3:
     # web-biome:

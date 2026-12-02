@@ -175,6 +175,24 @@ func TestLoadAPIFrom(t *testing.T) {
 			noLeak:    "semi-secret",
 		},
 		{
+			name:      "DATABASE_URL unencoded fragment password bypass rejected without leak",
+			overrides: map[string]string{"DATABASE_URL": "postgres://graft:5432#frag-secret@localhost:5432/graft"},
+			wantSub:   "DATABASE_URL must not contain unencoded fragments",
+			noLeak:    "frag-secret",
+		},
+		{
+			name:      "DATABASE_URL @ in path rejected without leak",
+			overrides: map[string]string{"DATABASE_URL": "postgres://graft:path-secret@localhost:5432/db@evil"},
+			wantSub:   "DATABASE_URL must not contain unencoded fragments or '@' outside userinfo",
+			noLeak:    "path-secret",
+		},
+		{
+			name:      "DATABASE_URL slash before @ rejected without leak",
+			overrides: map[string]string{"DATABASE_URL": "postgres://graft:slash-secret/db@localhost:5432/graft"},
+			wantSub:   "DATABASE_URL must be a valid PostgreSQL URL",
+			noLeak:    "slash-secret",
+		},
+		{
 			name:      "invalid GRAFT_HTTP_ADDR",
 			overrides: map[string]string{"GRAFT_HTTP_ADDR": "not-an-addr"},
 			wantSub:   "GRAFT_HTTP_ADDR invalid",
@@ -696,6 +714,21 @@ func TestSecretAndDSNRedaction(t *testing.T) {
 			name:   "semicolon query separator",
 			dsn:    config.DSN("postgres://graft@localhost:5432/graft?sslmode=disable;password=semi-secret-pass"),
 			secret: "semi-secret-pass",
+		},
+		{
+			name:   "unencoded hash in password causing fragment ambiguity",
+			dsn:    config.DSN("postgres://graft:5432#frag-secret@localhost:5432/graft"),
+			secret: "frag-secret",
+		},
+		{
+			name:   "unencoded slash and @ in path",
+			dsn:    config.DSN("postgres://graft:path-secret/db@localhost:5432/graft"),
+			secret: "path-secret",
+		},
+		{
+			name:   "unencoded question mark and @ in query",
+			dsn:    config.DSN("postgres://graft:q-secret?foo@localhost:5432/graft"),
+			secret: "q-secret",
 		},
 	}
 	for _, tc := range failClosedCases {
