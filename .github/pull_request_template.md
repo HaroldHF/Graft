@@ -1,6 +1,7 @@
 ## Summary
 
-- **Closes:** #
+Closes #
+
 - **Specs / Guardrails:** <!-- e.g., FR-01, NFR-01, T-11, ADR-001 -->
 - **Changes:**
   -
