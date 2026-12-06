@@ -105,6 +105,45 @@ jobs:
           TEST_DATABASE_URL: postgres://graft:graft@127.0.0.1:5432/graft_test?sslmode=disable
         run: go test -race -v ./internal/store/...
 
+  redis-integration:
+    name: Redis Streams Queue Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run Redis Streams integration tests with race detector
+        env:
+          CGO_ENABLED: "1"
+          TEST_REDIS_ADDR: 127.0.0.1:6379
+        run: go test -race -v ./internal/queue/...
+
+      - name: Run authenticated Redis Streams integration tests
+        env:
+          CGO_ENABLED: "1"
+          TEST_REDIS_ADDR: 127.0.0.1:6379
+          TEST_REDIS_PASSWORD: graft
+        run: |
+          docker run --rm --network host redis:7-alpine redis-cli -h 127.0.0.1 -p 6379 CONFIG SET requirepass "${TEST_REDIS_PASSWORD}"
+          go test -race -v -count=1 -run TestIntegration ./internal/queue/...
+
   secrets:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
