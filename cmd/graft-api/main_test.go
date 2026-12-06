@@ -200,16 +200,18 @@ func TestRunCLIAndStartupErrors(t *testing.T) {
 			env:  validAPIEnv(),
 			buildDeps: func() (runtimeDeps, func(t *testing.T)) {
 				st := &fakeAPIStore{migrateErr: errors.New("migration boom")}
-				return runtimeDeps{
-						openStore: func(context.Context, config.DSN) (apiStore, error) {
-							return st, nil
-						},
-					}, func(t *testing.T) {
-						t.Helper()
-						if !st.closed.Load() {
-							t.Fatal("expected store to be closed after migration failure")
-						}
+				deps := runtimeDeps{
+					openStore: func(context.Context, config.DSN) (apiStore, error) {
+						return st, nil
+					},
+				}
+				verify := func(t *testing.T) {
+					t.Helper()
+					if !st.closed.Load() {
+						t.Fatal("expected store to be closed after migration failure")
 					}
+				}
+				return deps, verify
 			},
 			wantErr:       true,
 			wantErrSubstr: "run database migrations:",
@@ -219,19 +221,21 @@ func TestRunCLIAndStartupErrors(t *testing.T) {
 			env:  validAPIEnv(),
 			buildDeps: func() (runtimeDeps, func(t *testing.T)) {
 				st := &fakeAPIStore{}
-				return runtimeDeps{
-						openStore: func(context.Context, config.DSN) (apiStore, error) {
-							return st, nil
-						},
-						openQueue: func(context.Context, config.RedisConfig) (apiQueue, error) {
-							return nil, errors.New("redis unreachable")
-						},
-					}, func(t *testing.T) {
-						t.Helper()
-						if !st.closed.Load() {
-							t.Fatal("expected store to be closed after queue open failure")
-						}
+				deps := runtimeDeps{
+					openStore: func(context.Context, config.DSN) (apiStore, error) {
+						return st, nil
+					},
+					openQueue: func(context.Context, config.RedisConfig) (apiQueue, error) {
+						return nil, errors.New("redis unreachable")
+					},
+				}
+				verify := func(t *testing.T) {
+					t.Helper()
+					if !st.closed.Load() {
+						t.Fatal("expected store to be closed after queue open failure")
 					}
+				}
+				return deps, verify
 			},
 			wantErr:       true,
 			wantErrSubstr: "open queue:",
@@ -242,25 +246,27 @@ func TestRunCLIAndStartupErrors(t *testing.T) {
 			buildDeps: func() (runtimeDeps, func(t *testing.T)) {
 				st := &fakeAPIStore{}
 				q := &fakeAPIQueue{}
-				return runtimeDeps{
-						openStore: func(context.Context, config.DSN) (apiStore, error) {
-							return st, nil
-						},
-						openQueue: func(context.Context, config.RedisConfig) (apiQueue, error) {
-							return q, nil
-						},
-						listen: func(context.Context, string, string) (net.Listener, error) {
-							return nil, errors.New("bind failed")
-						},
-					}, func(t *testing.T) {
-						t.Helper()
-						if !st.closed.Load() {
-							t.Fatal("expected store to be closed after listen failure")
-						}
-						if !q.closed.Load() {
-							t.Fatal("expected queue to be closed after listen failure")
-						}
+				deps := runtimeDeps{
+					openStore: func(context.Context, config.DSN) (apiStore, error) {
+						return st, nil
+					},
+					openQueue: func(context.Context, config.RedisConfig) (apiQueue, error) {
+						return q, nil
+					},
+					listen: func(context.Context, string, string) (net.Listener, error) {
+						return nil, errors.New("bind failed")
+					},
+				}
+				verify := func(t *testing.T) {
+					t.Helper()
+					if !st.closed.Load() {
+						t.Fatal("expected store to be closed after listen failure")
 					}
+					if !q.closed.Load() {
+						t.Fatal("expected queue to be closed after listen failure")
+					}
+				}
+				return deps, verify
 			},
 			wantErr:       true,
 			wantErrSubstr: "listen on",
