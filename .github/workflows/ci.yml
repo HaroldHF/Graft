@@ -46,10 +46,17 @@ jobs:
           git diff --exit-code go.mod go.sum
 
       - name: Run sqlc vet & diff
+        env:
+          SQLC_VERSION: "1.31.1"
+          SQLC_SHA256: "497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354"
         run: |
-          go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
-          sqlc vet
-          sqlc diff
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "${tmp_dir}"' EXIT
+          curl -fsSL "https://github.com/sqlc-dev/sqlc/releases/download/v${SQLC_VERSION}/sqlc_${SQLC_VERSION}_linux_amd64.tar.gz" -o "${tmp_dir}/sqlc.tar.gz"
+          echo "${SQLC_SHA256}  ${tmp_dir}/sqlc.tar.gz" | sha256sum -c -
+          tar -xzf "${tmp_dir}/sqlc.tar.gz" -C "${tmp_dir}" sqlc
+          "${tmp_dir}/sqlc" vet
+          "${tmp_dir}/sqlc" diff
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
