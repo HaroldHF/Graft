@@ -7,6 +7,7 @@ run:
 formatters:
   enable:
     - gofmt
+    - goimports
   exclusions:
     paths:
       - ^tmp/
@@ -16,23 +17,126 @@ linters:
   default: none
   enable:
     - bodyclose
+    - contextcheck
+    - depguard
+    - durationcheck
     - errcheck
     - errorlint
+    - forbidigo
+    - gosec
     - govet
     - ineffassign
     - misspell
+    - nilerr
     - noctx
-    - sqlclosecheck
+    - nolintlint
+    - revive
+    - rowserrcheck
+    - sloglint
     - staticcheck
+    - thelper
+    - tparallel
     - unused
   settings:
+    depguard:
+      rules:
+        no-forbidden-deps:
+          list-mode: lax
+          deny:
+            - pkg: gorm.io/gorm
+              desc: "ADR-001: use sqlc + pgx exclusively; ORMs are not allowed"
+            - pkg: github.com/docker/docker/client
+              desc: "ADR-002: use github.com/moby/moby/client instead of legacy docker/docker/client"
+            - pkg: github.com/sirupsen/logrus
+              desc: "Use stdlib log/slog for structured logging"
+            - pkg: go.uber.org/zap
+              desc: "Use stdlib log/slog for structured logging"
+        config-stdlib-only:
+          files:
+            - "**/internal/config/*.go"
+            - "!**/internal/config/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+        control-plane-isolation:
+          files:
+            - "**/internal/webhook/*.go"
+            - "**/cmd/graft-api/*.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: Control Plane must never handle GitHub App private keys or installation tokens"
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "T-10: Control Plane must never access the Docker Engine sandbox runtime"
+            - pkg: github.com/moby/moby/
+              desc: "T-10: Control Plane must never access the Docker Engine SDK"
+        sandbox-isolation:
+          files:
+            - "**/internal/sandbox/*.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: Sandbox runtime must remain isolated from GitHub App credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "Sandbox runtime must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "Sandbox runtime must not depend on Control Plane webhook handlers"
     errcheck:
       check-type-assertions: true
     errorlint:
       errorf: true
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^exec\.Command(Context)?\([^)]*"docker"
+          msg: "ADR-002: never shell out to the docker CLI; use github.com/moby/moby/client"
+        - pattern: ^(\(\*net/url\.URL\)|net/url\.URL)\.Query$
+          msg: "T-03: use url.ParseQuery(u.RawQuery) and check the error instead of silent u.Query()"
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: "Use structured log/slog (or explicit io.Writer in CLI commands) instead of fmt.Print*"
+        - pattern: ^log\.(Print|Printf|Println|Fatal|Fatalf|Fatalln|Panic|Panicf|Panicln)$
+          msg: "Use structured log/slog instead of legacy log package"
+        - pattern: ^panic$
+          msg: "Never call panic in normal runtime paths (docs/coding-standards.md)"
+    gosec:
+      excludes:
+        - G104 # Covered more accurately by errcheck.
     misspell:
       locale: US
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: context-as-argument
+          arguments:
+            - allowTypesBefore: "*testing.T"
+        - name: early-return
+        - name: empty-block
+        - name: error-return
+        - name: error-strings
+        - name: superfluous-else
+        - name: time-naming
+    rowserrcheck:
+      packages:
+        - github.com/jackc/pgx/v5
+    sloglint:
+      kv-only: true
+      key-naming-case: snake
   exclusions:
     paths:
       - ^tmp/
       - ^web/
+    rules:
+      - path: _test\.go$
+        linters:
+          - contextcheck
+          - forbidigo
+          - gosec
+          - sloglint
+      - path: internal/store/db/
+        linters:
+          - gosec
+          - revive
+          - rowserrcheck
