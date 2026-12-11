@@ -154,7 +154,7 @@ func (s *Store) Migrate(ctx context.Context) (retErr error) {
 		}
 
 		// Always close the dedicated migration connection so session state never returns to the pool.
-		closeCtx, closeCancel := context.WithTimeout(context.Background(), migrationCloseTimeout)
+		closeCtx, closeCancel := context.WithTimeout(context.WithoutCancel(ctx), migrationCloseTimeout)
 		defer closeCancel()
 		_ = conn.Conn().Close(closeCtx)
 	}()

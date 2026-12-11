@@ -177,20 +177,20 @@ func (h *Handler) Router() chi.Router {
 
 func (h *Handler) recoverMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
+		defer func(ctx context.Context) {
 			rec := recover()
 			if rec == nil {
 				return
 			}
 			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
-				panic(rec)
+				panic(rec) //nolint:forbidigo // net/http requires re-panicking http.ErrAbortHandler
 			}
 			panicSummary := fmt.Sprint(rec)
 			if secret := h.cfg.Secret.Value(); secret != "" {
 				panicSummary = strings.ReplaceAll(panicSummary, secret, "[REDACTED]")
 			}
 			panicSummary = truncateLogString(panicSummary, maxLogPanicLen)
-			h.logger.ErrorContext(r.Context(), "panic recovered in HTTP handler",
+			h.logger.ErrorContext(ctx, "panic recovered in HTTP handler",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"panic_type", fmt.Sprintf("%T", rec),
@@ -200,7 +200,7 @@ func (h *Handler) recoverMiddleware(next http.Handler) http.Handler {
 				"status": "error",
 				"error":  "internal server error",
 			})
-		}()
+		}(r.Context())
 		next.ServeHTTP(w, r)
 	})
 }
