@@ -178,7 +178,7 @@ func runWithDeps(ctx context.Context, args []string, lookup config.LookupFunc, s
 	}
 	cancelStartup()
 
-	reqCtx, cancelReqs := context.WithCancel(context.Background())
+	reqCtx, cancelReqs := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancelReqs()
 
 	srv := &http.Server{
@@ -232,7 +232,7 @@ func runWithDeps(ctx context.Context, args []string, lookup config.LookupFunc, s
 		logger.Info("graft-api shutting down")
 		cancelReaper()
 
-		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), deps.shutdownTimeout)
+		shutdownCtx, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), deps.shutdownTimeout)
 		defer cancelShutdown()
 
 		if shutdownErr := srv.Shutdown(shutdownCtx); shutdownErr != nil {

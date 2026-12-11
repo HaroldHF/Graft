@@ -901,7 +901,7 @@ func (s *Store) reapStaleBatch(ctx context.Context, staleUTC, maxTimeoutUTC, now
 		}
 	}
 
-	return batch, int32(n) == batchLimit, nil
+	return batch, n == int(batchLimit), nil
 }
 
 func classifyReapReason(cand db.Job, staleBefore time.Time) (reason, message string) {
