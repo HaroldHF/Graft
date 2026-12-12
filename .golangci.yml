@@ -45,8 +45,8 @@ linters:
           deny:
             - pkg: gorm.io/gorm
               desc: "ADR-001: use sqlc + pgx exclusively; ORMs are not allowed"
-            - pkg: github.com/docker/docker/client
-              desc: "ADR-002: use github.com/moby/moby/client instead of legacy docker/docker/client"
+            - pkg: github.com/docker/docker
+              desc: "ADR-002: use github.com/moby/moby/client instead of legacy docker/docker"
             - pkg: github.com/sirupsen/logrus
               desc: "Use stdlib log/slog for structured logging"
             - pkg: go.uber.org/zap
@@ -61,11 +61,15 @@ linters:
         control-plane-isolation:
           files:
             - "**/internal/webhook/*.go"
+            - "**/internal/webhook/**/*.go"
             - "**/cmd/graft-api/*.go"
+            - "**/cmd/graft-api/**/*.go"
           list-mode: lax
           deny:
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
               desc: "T-03: Control Plane must never handle GitHub App private keys or installation tokens"
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: Control Plane must never execute host-side Git operations"
             - pkg: github.com/HaroldHF/Graft/internal/sandbox
               desc: "T-10: Control Plane must never access the Docker Engine sandbox runtime"
             - pkg: github.com/moby/moby/
@@ -73,6 +77,7 @@ linters:
         sandbox-isolation:
           files:
             - "**/internal/sandbox/*.go"
+            - "**/internal/sandbox/**/*.go"
           list-mode: lax
           deny:
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
@@ -81,6 +86,29 @@ linters:
               desc: "Sandbox runtime must not depend on LLM providers"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "Sandbox runtime must not depend on Control Plane webhook handlers"
+        sandbox-hostgit-isolation:
+          files:
+            - "**/internal/sandbox/*.go"
+            - "**/internal/sandbox/**/*.go"
+            - "!**/internal/sandbox/sandbox_integration_test.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: Sandbox runtime must remain isolated from host-side Git credentials and operations"
+        hostgit-isolation:
+          files:
+            - "**/internal/hostgit/*.go"
+            - "**/internal/hostgit/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "T-03: Host Git runtime must remain isolated from Docker sandbox runtime"
+            - pkg: github.com/moby/moby/
+              desc: "T-03: Host Git runtime must never access the Docker Engine SDK"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "Host Git runtime must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "Host Git runtime must not depend on Control Plane webhook handlers"
     errcheck:
       check-type-assertions: true
     errorlint:

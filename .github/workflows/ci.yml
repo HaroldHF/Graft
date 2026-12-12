@@ -164,6 +164,44 @@ jobs:
           docker run --rm --network host redis:7-alpine redis-cli -h 127.0.0.1 -p 6379 CONFIG SET requirepass "${TEST_REDIS_PASSWORD}"
           go test -race -v -count=1 -run TestIntegration ./internal/queue/...
 
+  sandbox-integration:
+    name: Docker Sandbox & Host Git Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+          cache: true
+
+      - name: Build sandbox test fixture image
+        run: |
+          docker build -t graft-sandbox-test:latest - <<'EOF'
+          FROM alpine:3.21
+          RUN apk add --no-cache git curl bind-tools
+          WORKDIR /workspace
+          EOF
+
+      - name: Run hostgit and sandbox integration tests with race detector
+        env:
+          CGO_ENABLED: "1"
+          TEST_SANDBOX_IMAGE: graft-sandbox-test:latest
+        run: go test -race -v -count=1 ./internal/hostgit/... ./internal/sandbox/...
+
+      - name: Verify zero orphan sandbox containers
+        run: |
+          orphans="$(docker ps -aq --filter label=graft.managed=true)"
+          if [ -n "${orphans}" ]; then
+            echo "Orphan sandbox containers detected:" >&2
+            docker ps -a --filter label=graft.managed=true >&2
+            exit 1
+          fi
+
   secrets:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
