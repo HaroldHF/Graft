@@ -58,6 +58,15 @@ linters:
           list-mode: strict
           allow:
             - $gostd
+        gotreesitter-encapsulation:
+          files:
+            - "**/*.go"
+            - "!**/internal/ast/*.go"
+            - "!**/internal/ast/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/odvcencio/gotreesitter
+              desc: "ADR-003: gotreesitter (pre-1.0) must remain encapsulated inside internal/ast"
         control-plane-isolation:
           files:
             - "**/internal/webhook/*.go"
@@ -66,6 +75,8 @@ linters:
             - "**/cmd/graft-api/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/ast
+              desc: "ADR-003: Control Plane must not invoke worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
               desc: "T-03: Control Plane must never handle GitHub App private keys or installation tokens"
             - pkg: github.com/HaroldHF/Graft/internal/hostgit
@@ -80,6 +91,8 @@ linters:
             - "**/internal/sandbox/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/ast
+              desc: "Sandbox runtime must remain isolated from worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
               desc: "T-03: Sandbox runtime must remain isolated from GitHub App credentials"
             - pkg: github.com/HaroldHF/Graft/internal/llm
@@ -101,6 +114,8 @@ linters:
             - "**/internal/hostgit/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/ast
+              desc: "Host Git runtime must remain isolated from worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/sandbox
               desc: "T-03: Host Git runtime must remain isolated from Docker sandbox runtime"
             - pkg: github.com/moby/moby/
@@ -109,6 +124,32 @@ linters:
               desc: "Host Git runtime must not depend on LLM providers"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "Host Git runtime must not depend on Control Plane webhook handlers"
+        ast-isolation:
+          files:
+            - "**/internal/ast/*.go"
+            - "**/internal/ast/**/*.go"
+            - "!**/internal/ast/*_test.go"
+            - "!**/internal/ast/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/odvcencio/gotreesitter
+          deny:
+            - pkg: os/exec
+              desc: "ADR-003/T-06: production AST indexer must never execute external commands"
+            - pkg: net/http
+              desc: "ADR-003: production AST indexer must never perform network calls"
+        ast-test-isolation:
+          files:
+            - "**/internal/ast/*_test.go"
+            - "**/internal/ast/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/odvcencio/gotreesitter
+          deny:
+            - pkg: net/http
+              desc: "ADR-003: AST indexer tests must not perform network calls"
     errcheck:
       check-type-assertions: true
     errorlint:
