@@ -14,6 +14,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
+	github.com/odvcencio/gotreesitter v0.58.0
 	github.com/redis/go-redis/v9 v9.24.1
 	golang.org/x/sync v0.22.0
 )
