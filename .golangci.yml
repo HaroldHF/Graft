@@ -81,6 +81,8 @@ linters:
               desc: "T-03: Control Plane must never handle GitHub App private keys or installation tokens"
             - pkg: github.com/HaroldHF/Graft/internal/hostgit
               desc: "T-03: Control Plane must never execute host-side Git operations"
+            - pkg: github.com/HaroldHF/Graft/internal/mcp
+              desc: "ADR-003: Control Plane must not invoke MCP tool dispatcher"
             - pkg: github.com/HaroldHF/Graft/internal/sandbox
               desc: "T-10: Control Plane must never access the Docker Engine sandbox runtime"
             - pkg: github.com/moby/moby/
@@ -97,6 +99,8 @@ linters:
               desc: "T-03: Sandbox runtime must remain isolated from GitHub App credentials"
             - pkg: github.com/HaroldHF/Graft/internal/llm
               desc: "Sandbox runtime must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/mcp
+              desc: "ADR-003: Sandbox runtime must remain isolated from MCP dispatcher"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "Sandbox runtime must not depend on Control Plane webhook handlers"
         sandbox-hostgit-isolation:
@@ -122,6 +126,8 @@ linters:
               desc: "T-03: Host Git runtime must never access the Docker Engine SDK"
             - pkg: github.com/HaroldHF/Graft/internal/llm
               desc: "Host Git runtime must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/mcp
+              desc: "T-03/ADR-003: Host Git runtime must remain isolated from MCP dispatcher"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "Host Git runtime must not depend on Control Plane webhook handlers"
         ast-isolation:
@@ -139,6 +145,8 @@ linters:
               desc: "ADR-003/T-06: production AST indexer must never execute external commands"
             - pkg: net/http
               desc: "ADR-003: production AST indexer must never perform network calls"
+            - pkg: github.com/HaroldHF/Graft/internal/mcp
+              desc: "ADR-003: AST indexer must remain isolated from MCP dispatcher"
         ast-test-isolation:
           files:
             - "**/internal/ast/*_test.go"
@@ -150,6 +158,58 @@ linters:
           deny:
             - pkg: net/http
               desc: "ADR-003: AST indexer tests must not perform network calls"
+        mcp-isolation:
+          files:
+            - "**/internal/mcp/*.go"
+            - "**/internal/mcp/**/*.go"
+            - "!**/internal/mcp/*_test.go"
+            - "!**/internal/mcp/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/HaroldHF/Graft/internal/ast
+          deny:
+            - pkg: net
+              desc: "ADR-003: in-process MCP dispatcher must never perform network calls"
+            - pkg: crypto/tls
+              desc: "ADR-003: in-process MCP dispatcher must never perform TLS network calls"
+            - pkg: github.com/moby/moby/
+              desc: "ADR-003: MCP dispatcher must remain isolated from Docker Engine SDK"
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: MCP dispatcher must never access GitHub App credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: MCP dispatcher must remain isolated from host-side Git credentials and remotes"
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "ADR-003: MCP dispatcher must remain decoupled from Docker sandbox runtime"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "ADR-003: MCP dispatcher must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "ADR-003: MCP dispatcher must not depend on Control Plane webhook handlers"
+        mcp-test-isolation:
+          files:
+            - "**/internal/mcp/*_test.go"
+            - "**/internal/mcp/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/HaroldHF/Graft/internal/ast
+          deny:
+            - pkg: net
+              desc: "ADR-003: MCP tests must not perform network calls"
+            - pkg: crypto/tls
+              desc: "ADR-003: MCP tests must not perform TLS network calls"
+            - pkg: github.com/moby/moby/
+              desc: "ADR-003: MCP tests must remain isolated from Docker Engine SDK"
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: MCP tests must never access GitHub App credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: MCP tests must remain isolated from host-side Git credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "ADR-003: MCP tests must remain decoupled from Docker sandbox runtime"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "ADR-003: MCP tests must not depend on LLM providers"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "ADR-003: MCP tests must not depend on Control Plane webhook handlers"
     errcheck:
       check-type-assertions: true
     errorlint:
