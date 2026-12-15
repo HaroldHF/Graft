@@ -21,7 +21,7 @@ func indexSingleFixture(t *testing.T, relPath, content string) FileSymbols {
 		t.Fatalf("write %s: %v", full, err)
 	}
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}

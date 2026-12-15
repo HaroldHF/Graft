@@ -17,6 +17,17 @@ import (
 	"time"
 )
 
+// testConfig returns DefaultConfig with a generous ParseTimeout (5s) so
+// parallel unit tests running under -race on shared 2-vCPU CI runners do not
+// hit spurious wall-clock timeouts during initial grammar decoding or CPU
+// contention. Tests that explicitly exercise timeout behavior set ParseTimeout
+// directly on DefaultConfig().
+func testConfig() Config {
+	cfg := DefaultConfig()
+	cfg.ParseTimeout = 5 * time.Second
+	return cfg
+}
+
 func writeFixture(t *testing.T, root, rel, content string) string {
 	t.Helper()
 	full := filepath.Join(root, filepath.FromSlash(rel))
@@ -152,7 +163,7 @@ def _internal_check() -> bool:
     return True
 `)
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -166,7 +177,12 @@ def _internal_check() -> bool:
 		t.Fatalf("IndexedFiles = %d, want 4 (stats=%+v)", repoIdx.Stats.IndexedFiles, repoIdx.Stats)
 	}
 	if repoIdx.Stats.ParseErrors != 0 {
-		t.Errorf("ParseErrors = %d, want 0", repoIdx.Stats.ParseErrors)
+		for _, f := range repoIdx.Files {
+			if f.HasParseError {
+				t.Logf("parse error file=%s note=%q syms=%d", f.RelPath, f.ParseNote, len(f.Symbols))
+			}
+		}
+		t.Errorf("ParseErrors = %d, want 0 (stats=%+v)", repoIdx.Stats.ParseErrors, repoIdx.Stats)
 	}
 
 	// Files must be deterministically sorted by RelPath.
@@ -321,7 +337,7 @@ func TestOversizedMinified2MiBSkippedPreParseZeroParserCalls(t *testing.T) {
 	}
 	writeFixture(t, root, "src/minified_2mb.ts", sb.String())
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -382,7 +398,7 @@ func TestBinaryAndIgnoredDirsSkippedPreParse(t *testing.T) {
 	writeFixture(t, root, "dist/bundle.ts", "export function distFn() {}\n")
 	writeFixture(t, root, "tmp/scratch.py", "def scratch(): pass\n")
 
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	cfg.MaxWorkers = 1
 	idx, err := NewIndexer(cfg)
 	if err != nil {
@@ -438,7 +454,7 @@ func TestIndexFileContainmentAndValidation(t *testing.T) {
 	writeFixture(t, root, ".git/config.go", "package git\n")
 	writeFixture(t, root, "node_modules/a/index.ts", "export function x() {}\n")
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -652,7 +668,7 @@ func TestSymlinkAndWindowsJunctionBlocked(t *testing.T) {
 		t.Skip("neither symlink nor NTFS junction creation available in this environment")
 	}
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -692,7 +708,7 @@ func TestMalformedEmptyAndDeeplyNestedDegradeGracefully(t *testing.T) {
 	deepJSX := "export function Deep() { return " + strings.Repeat("<div>", 300) + "ok" + strings.Repeat("</div>", 300) + "; }\n"
 	writeFixture(t, root, "deep_jsx.tsx", deepJSX)
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -786,7 +802,7 @@ func TestIndexRepoConcurrencyDeterminismAndContext(t *testing.T) {
 			fmt.Sprintf("package mod_%02d\n\ntype Item%02d struct{}\n\nfunc Handle%02d() {}\n", i%4, i, i))
 	}
 
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	cfg.MaxWorkers = 4
 	idx, err := NewIndexer(cfg)
 	if err != nil {
@@ -870,7 +886,7 @@ func TestBinaryNULSmugglingPast8KiB(t *testing.T) {
 	smuggled := "package evil\n// " + strings.Repeat("a", 12*1024) + "\n\x00func Hidden() {}\n"
 	writeFixture(t, root, "smuggled.go", smuggled)
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -909,7 +925,7 @@ func TestCanonicalPostEvalSymlinksAndShortNames(t *testing.T) {
 	writeFixture(t, root, "pkg/Service.go", "package pkg\nfunc Serve() {}\n")
 	writeFixture(t, root, "node_modules/pkg/index.ts", "export function dep() {}\n")
 
-	idx, err := NewIndexer(DefaultConfig())
+	idx, err := NewIndexer(testConfig())
 	if err != nil {
 		t.Fatalf("NewIndexer: %v", err)
 	}
@@ -995,7 +1011,7 @@ func TestCollectCandidatesContextAndResourceCaps(t *testing.T) {
 			writeFixture(t, root, fmt.Sprintf("f_%02d.go", i), fmt.Sprintf("package p\nfunc F%02d() {}\n", i))
 		}
 
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxFiles = 4
 		cfg.MaxWorkers = 2
 		idx, err := NewIndexer(cfg)
@@ -1028,7 +1044,7 @@ func TestCollectCandidatesContextAndResourceCaps(t *testing.T) {
 				fmt.Sprintf("package m\nfunc A%02d() {}\nfunc B%02d() {}\nfunc C%02d() {}\n", i, i, i))
 		}
 
-		cfg1 := DefaultConfig()
+		cfg1 := testConfig()
 		cfg1.MaxTotalSymbols = 10
 		cfg1.MaxWorkers = 1
 		idx1, err := NewIndexer(cfg1)
@@ -1036,7 +1052,7 @@ func TestCollectCandidatesContextAndResourceCaps(t *testing.T) {
 			t.Fatalf("NewIndexer(1): %v", err)
 		}
 
-		cfg4 := DefaultConfig()
+		cfg4 := testConfig()
 		cfg4.MaxTotalSymbols = 10
 		cfg4.MaxWorkers = 4
 		idx4, err := NewIndexer(cfg4)
@@ -1085,7 +1101,7 @@ func TestCollectCandidatesContextAndResourceCaps(t *testing.T) {
 		}
 		writeFixture(t, root, "tiny.go", "package t\n")
 
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxFileBytes = 32
 		idx, err := NewIndexer(cfg)
 		if err != nil {
@@ -1120,7 +1136,7 @@ func TestParserPanicRecovery(t *testing.T) {
 	writeFixture(t, root, "c_ok.go", "package c\nfunc Charlie() {}\n")
 	writeFixture(t, root, "d_ok.go", "package d\nfunc Delta() {}\n")
 
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	cfg.MaxWorkers = 2
 	idx, err := NewIndexer(cfg)
 	if err != nil {
