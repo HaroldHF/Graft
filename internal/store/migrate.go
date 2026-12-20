@@ -1,12 +1,13 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -87,11 +88,11 @@ func loadMigrationsFromFS(fsys fs.FS, dir string) ([]Migration, error) {
 		return nil, errors.New("no embedded SQL migrations found")
 	}
 
-	sort.Slice(migrations, func(i, j int) bool {
-		if migrations[i].Prefix != migrations[j].Prefix {
-			return migrations[i].Prefix < migrations[j].Prefix
-		}
-		return migrations[i].Version < migrations[j].Version
+	slices.SortFunc(migrations, func(a, b Migration) int {
+		return cmp.Or(
+			cmp.Compare(a.Prefix, b.Prefix),
+			cmp.Compare(a.Version, b.Version),
+		)
 	})
 
 	return migrations, nil

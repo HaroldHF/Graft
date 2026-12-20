@@ -195,11 +195,9 @@ func runWithDeps(ctx context.Context, args []string, lookup config.LookupFunc, s
 
 	reaperCtx, cancelReaper := context.WithCancel(ctx)
 	var reaperWG sync.WaitGroup
-	reaperWG.Add(1)
-	go func() {
-		defer reaperWG.Done()
+	reaperWG.Go(func() {
 		reaper.Run(reaperCtx)
-	}()
+	})
 
 	serveErrCh := make(chan error, 1)
 	go func() {

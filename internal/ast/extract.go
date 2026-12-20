@@ -1,7 +1,8 @@
 package ast
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -27,30 +28,24 @@ func extractFileSymbols(root *gotreesitter.Node, lang *gotreesitter.Language, la
 	}
 	pkgName, symbols = spec.extract(root, lang, relPath, src)
 
-	sort.SliceStable(symbols, func(i, j int) bool {
-		return symbolLess(symbols[i], symbols[j])
-	})
+	slices.SortStableFunc(symbols, compareSymbols)
 
 	return pkgName, symbols
 }
 
+func compareSymbols(a, b Symbol) int {
+	return cmp.Or(
+		cmp.Compare(a.StartLine, b.StartLine),
+		cmp.Compare(a.EndLine, b.EndLine),
+		cmp.Compare(a.Parent, b.Parent),
+		cmp.Compare(a.Kind, b.Kind),
+		cmp.Compare(a.Name, b.Name),
+		cmp.Compare(a.Signature, b.Signature),
+	)
+}
+
 func symbolLess(a, b Symbol) bool {
-	if a.StartLine != b.StartLine {
-		return a.StartLine < b.StartLine
-	}
-	if a.EndLine != b.EndLine {
-		return a.EndLine < b.EndLine
-	}
-	if a.Parent != b.Parent {
-		return a.Parent < b.Parent
-	}
-	if a.Kind != b.Kind {
-		return a.Kind < b.Kind
-	}
-	if a.Name != b.Name {
-		return a.Name < b.Name
-	}
-	return a.Signature < b.Signature
+	return compareSymbols(a, b) < 0
 }
 
 func qualifyParent(parent, name string) string {

@@ -299,8 +299,7 @@ func TestValidateMCPToolCall(t *testing.T) {
 
 func BenchmarkValidateMCPToolCallOversized(b *testing.B) {
 	oversized := []byte(`{"name":"read_file","arguments":{"path":"` + strings.Repeat("a", MaxPayloadBytes) + `"}}`)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		if _, err := ValidateMCPToolCall(oversized); !errors.Is(err, ErrPayloadTooLarge) {
 			b.Fatalf("unexpected err: %v", err)
 		}

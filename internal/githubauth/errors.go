@@ -65,13 +65,11 @@ func sanitizeExchangeErr(err error) error {
 		return newExchangeErr("request timed out", context.DeadlineExceeded)
 	}
 
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) && urlErr.Timeout() {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok && urlErr.Timeout() {
 		return newExchangeErr("transport timed out")
 	}
 
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
+	if netErr, ok := errors.AsType[net.Error](err); ok && netErr.Timeout() {
 		return newExchangeErr("transport timed out")
 	}
 

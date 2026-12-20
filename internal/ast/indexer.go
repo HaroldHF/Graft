@@ -1,11 +1,12 @@
 package ast
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -315,10 +316,10 @@ ChunkLoop:
 		return nil, fatalErr
 	}
 
-	sort.Slice(files, func(i, j int) bool {
-		return files[i].RelPath < files[j].RelPath
+	slices.SortFunc(files, func(a, b FileSymbols) int {
+		return cmp.Compare(a.RelPath, b.RelPath)
 	})
-	sort.Strings(stats.OversizedPaths)
+	slices.Sort(stats.OversizedPaths)
 
 	return &RepoIndex{
 		Files: files,
@@ -524,8 +525,7 @@ func parseNoteForStop(kind parseStopKind) string {
 }
 
 func classifyStopReason(tree *gotreesitter.Tree, parseErr error) parseStopKind {
-	var stopErr *gotreesitter.ParseStoppedEarlyError
-	if errors.As(parseErr, &stopErr) {
+	if stopErr, ok := errors.AsType[*gotreesitter.ParseStoppedEarlyError](parseErr); ok {
 		return mapStopReason(stopErr.Reason)
 	}
 	if tree != nil {

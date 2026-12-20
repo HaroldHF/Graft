@@ -2,6 +2,7 @@ package ast
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -389,10 +390,10 @@ func collectCandidates(ctx context.Context, realRoot string, cfg Config, ignored
 		return nil, IndexStats{}, fmt.Errorf("walk repository: %w", err)
 	}
 
-	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].relPath < candidates[j].relPath
+	slices.SortFunc(candidates, func(a, b candidateFile) int {
+		return cmp.Compare(a.relPath, b.relPath)
 	})
-	sort.Strings(stats.OversizedPaths)
+	slices.Sort(stats.OversizedPaths)
 
 	return candidates, stats, nil
 }

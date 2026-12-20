@@ -588,8 +588,7 @@ func BenchmarkReadFileBoundedOversized(b *testing.B) {
 		b.Fatalf("resolveRealRoot: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		if _, err := readFileBounded(realRoot, "big_1mib.txt", MaxFileBytes); !errors.Is(err, ErrPayloadTooLarge) {
 			b.Fatalf("unexpected err: %v", err)
 		}
