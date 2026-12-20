@@ -4,11 +4,12 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/HaroldHF/Graft/internal/config"
@@ -39,8 +40,8 @@ const (
 )
 
 func isPgConstraint(err error, code, constraintName string) bool {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != code {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	if !ok || pgErr.Code != code {
 		return false
 	}
 	if constraintName == "" {
@@ -123,8 +124,7 @@ func (s *Store) sanitizeErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	var connectErr *pgconn.ConnectError
-	if errors.As(err, &connectErr) {
+	if connectErr, ok := errors.AsType[*pgconn.ConnectError](err); ok {
 		secrets := s.scrubSecrets
 		if connectErr.Config != nil && connectErr.Config.Password != "" {
 			secrets = mergeSortedSecrets(secrets, connectErr.Config.Password)
@@ -166,11 +166,11 @@ func mergeSortedSecrets(base []string, extra ...string) []string {
 }
 
 func sortSecretsDesc(secrets []string) {
-	sort.Slice(secrets, func(i, j int) bool {
-		if len(secrets[i]) != len(secrets[j]) {
-			return len(secrets[i]) > len(secrets[j])
-		}
-		return secrets[i] < secrets[j]
+	slices.SortFunc(secrets, func(a, b string) int {
+		return cmp.Or(
+			cmp.Compare(len(b), len(a)),
+			cmp.Compare(a, b),
+		)
 	})
 }
 

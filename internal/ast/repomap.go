@@ -1,9 +1,10 @@
 package ast
 
 import (
+	"cmp"
 	"fmt"
 	"path"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -507,11 +508,8 @@ func rankFiles(files []FileSymbols, hints hintSet) []rankedFile {
 		}
 
 		// 2. Symbol relevance & per-symbol priority.
-		sortedSyms := make([]Symbol, len(f.Symbols))
-		copy(sortedSyms, f.Symbols)
-		sort.SliceStable(sortedSyms, func(a, b int) bool {
-			return symbolLess(sortedSyms[a], sortedSyms[b])
-		})
+		sortedSyms := slices.Clone(f.Symbols)
+		slices.SortStableFunc(sortedSyms, compareSymbols)
 
 		scoredSyms := make([]scoredSymbol, len(sortedSyms))
 		symbolBonus := 0
@@ -580,11 +578,11 @@ func rankFiles(files []FileSymbols, hints hintSet) []rankedFile {
 		}
 	}
 
-	sort.SliceStable(ranked, func(i, j int) bool {
-		if ranked[i].score != ranked[j].score {
-			return ranked[i].score > ranked[j].score
-		}
-		return ranked[i].file.RelPath < ranked[j].file.RelPath
+	slices.SortStableFunc(ranked, func(a, b rankedFile) int {
+		return cmp.Or(
+			cmp.Compare(b.score, a.score),
+			cmp.Compare(a.file.RelPath, b.file.RelPath),
+		)
 	})
 
 	return ranked
@@ -651,13 +649,12 @@ func renderFileBlock(rf rankedFile, maxBytes int) (content string, includedSyms 
 	// Compact path: select highest-scoring symbols that fit within maxBytes,
 	// then sort selected symbols back into StartLine order for readability and
 	// KV-cache determinism.
-	prioritized := make([]scoredSymbol, len(rf.scoredSymbols))
-	copy(prioritized, rf.scoredSymbols)
-	sort.SliceStable(prioritized, func(i, j int) bool {
-		if prioritized[i].score != prioritized[j].score {
-			return prioritized[i].score > prioritized[j].score
-		}
-		return symbolLess(prioritized[i].sym, prioritized[j].sym)
+	prioritized := slices.Clone(rf.scoredSymbols)
+	slices.SortStableFunc(prioritized, func(a, b scoredSymbol) int {
+		return cmp.Or(
+			cmp.Compare(b.score, a.score),
+			compareSymbols(a.sym, b.sym),
+		)
 	})
 
 	const omitNoteReserve = 32
@@ -685,9 +682,7 @@ func renderFileBlock(rf rankedFile, maxBytes int) (content string, includedSyms 
 		return "", 0, false, false
 	}
 
-	sort.SliceStable(kept, func(i, j int) bool {
-		return symbolLess(kept[i], kept[j])
-	})
+	slices.SortStableFunc(kept, compareSymbols)
 
 	var compact strings.Builder
 	compact.WriteString(header)

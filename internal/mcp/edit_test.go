@@ -270,23 +270,21 @@ func TestConcurrentSessionSafety(t *testing.T) {
 
 	ctx := context.Background()
 	var wg sync.WaitGroup
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		rel := "pkg/f" + string(rune('0'+i)) + ".go"
-		wg.Add(1)
-		go func(p string) {
-			defer wg.Done()
-			if _, err := sess.ReadFile(ctx, p, 0, 0); err != nil {
-				t.Errorf("ReadFile(%s): %v", p, err)
+		wg.Go(func() {
+			if _, err := sess.ReadFile(ctx, rel, 0, 0); err != nil {
+				t.Errorf("ReadFile(%s): %v", rel, err)
 				return
 			}
-			if _, err := sess.SearchReplace(ctx, p, "const Val = 0", "const Val = 1"); err != nil {
-				t.Errorf("SearchReplace(%s): %v", p, err)
+			if _, err := sess.SearchReplace(ctx, rel, "const Val = 0", "const Val = 1"); err != nil {
+				t.Errorf("SearchReplace(%s): %v", rel, err)
 				return
 			}
 			if _, err := sess.SessionDiff(ctx); err != nil {
-				t.Errorf("SessionDiff(%s): %v", p, err)
+				t.Errorf("SessionDiff(%s): %v", rel, err)
 			}
-		}(rel)
+		})
 	}
 	wg.Wait()
 

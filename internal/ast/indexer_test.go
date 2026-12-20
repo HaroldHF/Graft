@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1118,7 +1118,7 @@ func TestCollectCandidatesContextAndResourceCaps(t *testing.T) {
 		if len(repoIdx.Stats.OversizedPaths) != MaxOversizedPathsRecorded {
 			t.Errorf("len(OversizedPaths) = %d, want %d", len(repoIdx.Stats.OversizedPaths), MaxOversizedPathsRecorded)
 		}
-		if !sort.StringsAreSorted(repoIdx.Stats.OversizedPaths) {
+		if !slices.IsSorted(repoIdx.Stats.OversizedPaths) {
 			t.Errorf("OversizedPaths is not sorted")
 		}
 		if repoIdx.Stats.IndexedFiles != 1 {

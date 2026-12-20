@@ -42,8 +42,7 @@ func newDockerClient(cfg config.SandboxConfig) (DockerAPI, error) {
 // sanitizeDockerClientErr fails closed on *url.Error so raw DOCKER_HOST values
 // or embedded credentials never leak in error strings (T-03).
 func sanitizeDockerClientErr(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
+	if _, ok := errors.AsType[*url.Error](err); ok {
 		return fmt.Errorf("create docker client: invalid docker host URL")
 	}
 	return fmt.Errorf("create docker client: initialization failed")

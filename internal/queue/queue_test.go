@@ -18,10 +18,6 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func int64Ptr(v int64) *int64 {
-	return &v
-}
-
 type fakeRedisErr string
 
 func (e fakeRedisErr) Error() string { return string(e) }
@@ -123,7 +119,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(13),
+				IssueNumber:    new(int64(13)),
 			},
 			wantKeys: []string{"job_id", "installation_id", "repo_full_name", "trigger_type", "issue_number"},
 		},
@@ -134,7 +130,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 99,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerWorkflowRun,
-				WorkflowRunID:  int64Ptr(777),
+				WorkflowRunID:  new(int64(777)),
 				BaseSHA:        validSHA,
 			},
 			wantKeys: []string{"job_id", "installation_id", "repo_full_name", "trigger_type", "workflow_run_id", "base_sha"},
@@ -146,7 +142,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "a/b",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantKeys: []string{"job_id", "installation_id", "repo_full_name", "trigger_type", "issue_number"},
 		},
@@ -157,7 +153,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "org-1/.github",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(2),
+				IssueNumber:    new(int64(2)),
 			},
 			wantKeys: []string{"job_id", "installation_id", "repo_full_name", "trigger_type", "issue_number"},
 		},
@@ -168,7 +164,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   strings.Repeat("a", 39) + "/" + strings.Repeat("b", 100),
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(3),
+				IssueNumber:    new(int64(3)),
 			},
 			wantKeys: []string{"job_id", "installation_id", "repo_full_name", "trigger_type", "issue_number"},
 		},
@@ -178,7 +174,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "job_id is required",
@@ -190,7 +186,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 0,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "installation_id must be > 0",
@@ -202,7 +198,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "not-a-repo",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -214,7 +210,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "../..",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -226,7 +222,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/..",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -238,7 +234,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/.",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -250,7 +246,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "evil.com@owner/repo",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -262,7 +258,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/repo?a=b#c",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -274,7 +270,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "--upload-pack=x/repo",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -286,7 +282,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/-repo",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -298,7 +294,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/repo/extra",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -310,7 +306,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   strings.Repeat("a", 40) + "/repo",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -322,7 +318,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "owner/" + strings.Repeat("b", 101),
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "owner/repo format",
@@ -334,7 +330,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft\x1f",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "ASCII control characters",
@@ -346,7 +342,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft\x7f",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "ASCII control characters",
@@ -358,7 +354,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft\n",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "ASCII control characters",
@@ -370,7 +366,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft\x00",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "must not contain NUL bytes",
@@ -382,7 +378,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerType("push"),
-				IssueNumber:    int64Ptr(1),
+				IssueNumber:    new(int64(1)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "invalid trigger_type",
@@ -405,8 +401,8 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerIssueLabel,
-				IssueNumber:    int64Ptr(13),
-				WorkflowRunID:  int64Ptr(99),
+				IssueNumber:    new(int64(13)),
+				WorkflowRunID:  new(int64(99)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "workflow_run_id must be nil",
@@ -418,8 +414,8 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerWorkflowRun,
-				IssueNumber:    int64Ptr(13),
-				WorkflowRunID:  int64Ptr(99),
+				IssueNumber:    new(int64(13)),
+				WorkflowRunID:  new(int64(99)),
 			},
 			wantErr:       true,
 			wantErrSubstr: "issue_number must be nil",
@@ -431,7 +427,7 @@ func TestJobMessageEncodeDecode(t *testing.T) {
 				InstallationID: 42,
 				RepoFullName:   "HaroldHF/Graft",
 				TriggerType:    store.TriggerWorkflowRun,
-				WorkflowRunID:  int64Ptr(99),
+				WorkflowRunID:  new(int64(99)),
 				BaseSHA:        "not-a-valid-sha!!",
 			},
 			wantErr:       true,
@@ -554,7 +550,7 @@ func TestStreamQueueOperations(t *testing.T) {
 		InstallationID: 101,
 		RepoFullName:   "HaroldHF/Graft",
 		TriggerType:    store.TriggerIssueLabel,
-		IssueNumber:    int64Ptr(13),
+		IssueNumber:    new(int64(13)),
 	}
 
 	t.Run("Enqueue sends XADD with exact zero-secret fields and optional MaxLen", func(t *testing.T) {
@@ -674,7 +670,7 @@ func TestStreamQueueOperations(t *testing.T) {
 			InstallationID: 202,
 			RepoFullName:   "HaroldHF/Graft",
 			TriggerType:    store.TriggerWorkflowRun,
-			WorkflowRunID:  int64Ptr(555),
+			WorkflowRunID:  new(int64(555)),
 		}
 		enc1, err := EncodeJobMessage(sampleMsg)
 		if err != nil {
@@ -710,8 +706,8 @@ func TestStreamQueueOperations(t *testing.T) {
 		if !errors.Is(err, ErrInvalidMessage) {
 			t.Fatalf("Consume() error = %v, want errors.Is(_, ErrInvalidMessage)", err)
 		}
-		var batchErr *BatchDecodeError
-		if !errors.As(err, &batchErr) {
+		batchErr, ok := errors.AsType[*BatchDecodeError](err)
+		if !ok {
 			t.Fatalf("Consume() error type = %T, want *BatchDecodeError", err)
 		}
 		if len(batchErr.Entries) != 2 {
@@ -1053,7 +1049,7 @@ func TestStreamQueueCredentialNonLeakage(t *testing.T) {
 		InstallationID: 1,
 		RepoFullName:   "HaroldHF/Graft",
 		TriggerType:    store.TriggerIssueLabel,
-		IssueNumber:    int64Ptr(1),
+		IssueNumber:    new(int64(1)),
 	})
 	if enqErr == nil {
 		t.Fatal("Enqueue() expected error, got nil")
