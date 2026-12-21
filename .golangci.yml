@@ -81,6 +81,8 @@ linters:
               desc: "T-03: Control Plane must never handle GitHub App private keys or installation tokens"
             - pkg: github.com/HaroldHF/Graft/internal/hostgit
               desc: "T-03: Control Plane must never execute host-side Git operations"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "ADR-004: Control Plane must not invoke LLM providers directly"
             - pkg: github.com/HaroldHF/Graft/internal/mcp
               desc: "ADR-003: Control Plane must not invoke MCP tool dispatcher"
             - pkg: github.com/HaroldHF/Graft/internal/sandbox
@@ -147,6 +149,8 @@ linters:
               desc: "ADR-003: production AST indexer must never perform network calls"
             - pkg: github.com/HaroldHF/Graft/internal/mcp
               desc: "ADR-003: AST indexer must remain isolated from MCP dispatcher"
+            - pkg: github.com/HaroldHF/Graft/internal/llm
+              desc: "ADR-004: AST indexer must remain isolated from LLM providers"
         ast-test-isolation:
           files:
             - "**/internal/ast/*_test.go"
@@ -210,6 +214,58 @@ linters:
               desc: "ADR-003: MCP tests must not depend on LLM providers"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "ADR-003: MCP tests must not depend on Control Plane webhook handlers"
+        llm-isolation:
+          files:
+            - "**/internal/llm/*.go"
+            - "**/internal/llm/**/*.go"
+            - "!**/internal/llm/*_test.go"
+            - "!**/internal/llm/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/HaroldHF/Graft/internal/config
+          deny:
+            - pkg: os/exec
+              desc: "ADR-004: LLM client must never execute external commands"
+            - pkg: github.com/moby/moby/
+              desc: "ADR-004: LLM client must remain isolated from Docker Engine SDK"
+            - pkg: github.com/HaroldHF/Graft/internal/ast
+              desc: "ADR-004: LLM client must remain decoupled from worker-host AST indexing"
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: LLM client must never access GitHub App credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: LLM client must remain isolated from host-side Git credentials and operations"
+            - pkg: github.com/HaroldHF/Graft/internal/mcp
+              desc: "ADR-004: LLM client must remain decoupled from MCP tool dispatcher"
+            - pkg: github.com/HaroldHF/Graft/internal/queue
+              desc: "ADR-004: LLM client must remain decoupled from Redis queue"
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "ADR-004: LLM client must remain isolated from Docker sandbox runtime"
+            - pkg: github.com/HaroldHF/Graft/internal/store
+              desc: "ADR-004: LLM client must remain decoupled from database persistence"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "ADR-004: LLM client must not depend on Control Plane webhook handlers"
+        llm-test-isolation:
+          files:
+            - "**/internal/llm/*_test.go"
+            - "**/internal/llm/**/*_test.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/HaroldHF/Graft/internal/config
+          deny:
+            - pkg: os/exec
+              desc: "ADR-004: LLM tests must never execute external commands"
+            - pkg: github.com/moby/moby/
+              desc: "ADR-004: LLM tests must remain isolated from Docker Engine SDK"
+            - pkg: github.com/HaroldHF/Graft/internal/githubauth
+              desc: "T-03: LLM tests must never access GitHub App credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/hostgit
+              desc: "T-03: LLM tests must remain isolated from host-side Git credentials"
+            - pkg: github.com/HaroldHF/Graft/internal/sandbox
+              desc: "ADR-004: LLM tests must remain isolated from Docker sandbox runtime"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "ADR-004: LLM tests must not depend on Control Plane webhook handlers"
     errcheck:
       check-type-assertions: true
     errorlint:
