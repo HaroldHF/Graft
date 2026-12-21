@@ -75,6 +75,8 @@ linters:
             - "**/cmd/graft-api/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/agent
+              desc: "Control Plane must not invoke the worker agent loop"
             - pkg: github.com/HaroldHF/Graft/internal/ast
               desc: "ADR-003: Control Plane must not invoke worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
@@ -95,6 +97,8 @@ linters:
             - "**/internal/sandbox/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/agent
+              desc: "Sandbox runtime must remain decoupled from worker agent orchestration"
             - pkg: github.com/HaroldHF/Graft/internal/ast
               desc: "Sandbox runtime must remain isolated from worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/githubauth
@@ -120,6 +124,8 @@ linters:
             - "**/internal/hostgit/**/*.go"
           list-mode: lax
           deny:
+            - pkg: github.com/HaroldHF/Graft/internal/agent
+              desc: "Host Git runtime must remain decoupled from worker agent orchestration"
             - pkg: github.com/HaroldHF/Graft/internal/ast
               desc: "Host Git runtime must remain isolated from worker-host AST indexing"
             - pkg: github.com/HaroldHF/Graft/internal/sandbox
@@ -266,6 +272,35 @@ linters:
               desc: "ADR-004: LLM tests must remain isolated from Docker sandbox runtime"
             - pkg: github.com/HaroldHF/Graft/internal/webhook
               desc: "ADR-004: LLM tests must not depend on Control Plane webhook handlers"
+        agent-isolation:
+          files:
+            - "**/internal/agent/*.go"
+            - "**/internal/agent/**/*.go"
+            - "!**/internal/agent/*_test.go"
+            - "!**/internal/agent/**/*_test.go"
+          list-mode: lax
+          deny:
+            - pkg: os/exec
+              desc: "ADR-002/T-02: agent orchestrator must delegate git and sandbox execution to internal/hostgit, internal/mcp, and internal/sandbox"
+            - pkg: github.com/moby/moby/
+              desc: "ADR-002: agent orchestrator must interact with Docker exclusively through internal/sandbox"
+            - pkg: github.com/odvcencio/gotreesitter
+              desc: "ADR-003: agent orchestrator must interact with Tree-sitter exclusively through internal/ast"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "Agent orchestrator must not depend on Control Plane webhook handlers"
+        agent-test-isolation:
+          files:
+            - "**/internal/agent/*_test.go"
+            - "**/internal/agent/**/*_test.go"
+            - "!**/internal/agent/e2e_integration_test.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/moby/moby/
+              desc: "ADR-002: agent tests must use internal/sandbox interfaces rather than Docker SDK directly"
+            - pkg: github.com/odvcencio/gotreesitter
+              desc: "ADR-003: agent tests must use internal/ast interfaces rather than gotreesitter directly"
+            - pkg: github.com/HaroldHF/Graft/internal/webhook
+              desc: "Agent tests must not depend on Control Plane webhook handlers"
     errcheck:
       check-type-assertions: true
     errorlint:
