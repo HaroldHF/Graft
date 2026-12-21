@@ -1,10 +1,12 @@
 package sandbox
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -168,6 +170,100 @@ func (s *containerSandbox) execInternal(ctx context.Context, req ExecRequest) (E
 		Stderr:    stderrBuf.Bytes(),
 		Truncated: stdoutBuf.truncated || stderrBuf.truncated,
 	}, stdoutBuf.truncated, nil
+}
+
+func (s *containerSandbox) WriteFile(ctx context.Context, relPath string, content []byte) error {
+	if ctx == nil {
+		return fmt.Errorf("%w: context is required", ErrInvalidInput)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.isClosed() {
+		return ErrSandboxClosed
+	}
+	if len(content) > MaxWriteFileBytes {
+		return fmt.Errorf("%w: file content (%d bytes) exceeds %d byte limit", ErrInvalidInput, len(content), MaxWriteFileBytes)
+	}
+	cleanPath, err := validateWritePath(relPath)
+	if err != nil {
+		return err
+	}
+
+	var archive bytes.Buffer
+	tw := tar.NewWriter(&archive)
+
+	if dir := path.Dir(cleanPath); dir != "." {
+		var cur strings.Builder
+		for seg := range strings.SplitSeq(dir, "/") {
+			if cur.Len() > 0 {
+				cur.WriteByte('/')
+			}
+			cur.WriteString(seg)
+			if err := tw.WriteHeader(&tar.Header{
+				Name:     cur.String() + "/",
+				Mode:     0o755,
+				Typeflag: tar.TypeDir,
+			}); err != nil {
+				return fmt.Errorf("write tar dir header %q: %w", cur.String(), err)
+			}
+		}
+	}
+
+	if err := tw.WriteHeader(&tar.Header{
+		Name:     cleanPath,
+		Mode:     0o644,
+		Size:     int64(len(content)),
+		Typeflag: tar.TypeReg,
+	}); err != nil {
+		return fmt.Errorf("write tar file header %q: %w", cleanPath, err)
+	}
+	if len(content) > 0 {
+		if _, err := tw.Write(content); err != nil {
+			return fmt.Errorf("write tar file body %q: %w", cleanPath, err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return fmt.Errorf("close tar archive for %q: %w", cleanPath, err)
+	}
+
+	_, err = s.api.CopyToContainer(ctx, s.id, client.CopyToContainerOptions{
+		DestinationPath: WorkspaceMountPath,
+		Content:         bytes.NewReader(archive.Bytes()),
+	})
+	if err != nil {
+		return fmt.Errorf("copy file %q to sandbox: %w", cleanPath, err)
+	}
+	return nil
+}
+
+func validateWritePath(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", fmt.Errorf("%w: write path must not be empty", ErrInvalidInput)
+	}
+	if hasControlChars(raw) {
+		return "", fmt.Errorf("%w: write path contains control characters", ErrInvalidInput)
+	}
+	if isAbsoluteAnyOS(raw) {
+		return "", fmt.Errorf("%w: write path %q must be relative", ErrInvalidInput, raw)
+	}
+	norm := strings.ReplaceAll(raw, `\`, "/")
+	if strings.HasSuffix(norm, "/") {
+		return "", fmt.Errorf("%w: write path %q must not be a directory", ErrInvalidInput, raw)
+	}
+	for seg := range strings.SplitSeq(norm, "/") {
+		if seg == ".." {
+			return "", fmt.Errorf("%w: write path %q contains path traversal", ErrInvalidInput, raw)
+		}
+	}
+	cleaned := path.Clean(norm)
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
+		return "", fmt.Errorf("%w: write path %q escapes workspace", ErrInvalidInput, raw)
+	}
+	if isDotGitPath(cleaned) {
+		return "", fmt.Errorf("%w: write path %q targets restricted .git path", ErrInvalidInput, raw)
+	}
+	return cleaned, nil
 }
 
 func (s *containerSandbox) ExtractDiff(ctx context.Context, opts ...ExtractDiffOption) ([]byte, error) {
