@@ -42,7 +42,7 @@ const (
 	DefaultMaxCommentBytes      = 8 * 1024
 	DefaultMaxIssueContextBytes = 12 * 1024
 	DefaultAuthorName           = "Graft Bot"
-	DefaultAuthorEmail          = "graft-bot@users.noreply.github.com"
+	DefaultAuthorEmail          = "graft-bot@graft.local"
 	DefaultGitHubAPIBaseURL     = "https://api.github.com"
 	DefaultGitHubWebBaseURL     = "https://github.com"
 )
