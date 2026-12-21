@@ -245,6 +245,7 @@ jobs:
           docker build -t graft-e2e-go-sandbox:latest - <<'EOF'
           FROM golang:1.27-alpine
           RUN apk add --no-cache git
+          ENV HOME=/tmp GOCACHE=/tmp/go-build GOPATH=/tmp/gopath
           WORKDIR /workspace
           EOF
 

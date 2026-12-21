@@ -292,7 +292,14 @@ func TestE2E_FullPipelineWebhookToPROpened(t *testing.T) {
 	}
 
 	// 8. Verify PostgreSQL final job state, attempt count, and exact audit trail.
+	events, err := st.ListJobEvents(ctx, jobID, 50)
+	if err != nil {
+		t.Fatalf("ListJobEvents: %v", err)
+	}
 	if finalJob.Status != store.JobStatusPROpened {
+		for _, ev := range events {
+			t.Logf("event: %v -> %s (%s) payload=%s", ev.FromStatus, ev.ToStatus, ev.EventType, string(ev.Payload))
+		}
 		t.Fatalf("final job status = %s (code=%s msg=%q), want PR_OPENED", finalJob.Status, finalJob.ErrorCode, finalJob.ErrorMessage)
 	}
 	if finalJob.Attempt != 2 {
@@ -303,11 +310,6 @@ func TestE2E_FullPipelineWebhookToPROpened(t *testing.T) {
 	}
 	if finalJob.RepositoryID != repo.ID {
 		t.Fatalf("final job repository_id = %s, want %s", finalJob.RepositoryID, repo.ID)
-	}
-
-	events, err := st.ListJobEvents(ctx, jobID, 50)
-	if err != nil {
-		t.Fatalf("ListJobEvents: %v", err)
 	}
 	gotTrail := make([]store.JobStatus, 0, len(events))
 	for _, ev := range events {
