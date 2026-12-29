@@ -2,7 +2,7 @@
 
 > **AI Agent Orchestrator for GitHub in Isolated Docker Sandboxes**
 
-**Status:** Phase 1 Complete (`v0.1.0`, Go `1.27`) — Control Plane, PostgreSQL Store, Redis Queue, GitHub App `TokenManager`, Host Git & Isolated Docker Sandbox Core Implemented (Ready for Phase 2: Agent Runtime, Pure-Go AST & MCP)
+**Status:** Phase 2 Complete (`v0.2.0`, Go `1.27`) — End-to-End Autonomous Worker Pipeline Implemented: Control Plane, Isolated Docker Sandbox, Pure-Go Tree-sitter AST, MCP Guardrails, Dual-Transport `LLMClient` & Agent Loop (Ready for Phase 3: SSE Telemetry & Dashboard)
 
 ## Overview
 
@@ -16,9 +16,10 @@ Rather than running LLM-generated code directly on the host or treating agents a
 - **Deterministic Job State Machine & Reaper *(Phase 1 — Implemented)*:** Persists job state transitions and step-by-step audit trails in PostgreSQL (`sqlc` + `pgx`), decoupled from worker execution via Redis Streams (`graft:jobs`) with stale-heartbeat reaping.
 - **In-Memory GitHub App Auth & Host Git Isolation *(Phase 1 — Implemented)*:** Mints short-lived installation tokens via an in-memory `singleflight` `TokenManager`, keeps `.git/` physically separated on the worker host with hardened Git flags and ephemeral auth headers, and pre-scans diffs against symlink mode `120000` and path traversal.
 - **Isolated Sandbox Execution *(Phase 1 — Implemented)*:** Manages ephemeral containers directly through the Go Moby Docker Engine SDK (`NetworkMode: "none"`, cgroups v2 CPU/RAM/PID limits, zero-secret `Config.Env`, OS-aware Linux bind-mount / Windows `CopyToContainer` transports, and forced teardown on timeout).
-- **AST-Guided Agent Runtime & MCP *(Phase 2 — Next)*:** Indexes repository structure with pure-Go Tree-sitter (`gotreesitter`) to build token-budgeted repository maps and exposes structured tools over Model Context Protocol (MCP) JSON-RPC with deterministic path guardrails.
-- **Provider-Agnostic LLM Client *(Phase 2 — Next)*:** Uses a unified Go `LLMClient` interface supporting cloud OpenAI-compatible `v1/chat/completions` APIs and local Ollama (`/api/chat` with explicit `options.num_ctx`, silent-truncation auditing, and `content` tool-call fallback).
-- **Real-Time Telemetry & Dashboard *(Phase 3 — Planned)*:** Streams redacted sandbox and LLM logs via Redis Pub/Sub (`graft:telemetry`) and Server-Sent Events (SSE) to a React dashboard.
+- **AST-Guided Agent Runtime & MCP *(Phase 2 — Implemented)*:** Indexes repository structure (`Go`, `TypeScript`/`TSX`, `Python`) with pure-Go Tree-sitter (`gotreesitter`) to build token-budgeted repository maps and exposes `read_file`, `list_symbols`, `search_replace`, and `create_file` over an in-process Model Context Protocol (MCP) JSON-RPC server with deterministic path, symlink, and diff guardrails.
+- **Provider-Agnostic LLM Client *(Phase 2 — Implemented)*:** Uses a unified Go `LLMClient` interface supporting cloud OpenAI-compatible `v1/chat/completions` APIs and local Ollama (`/api/chat` with explicit `options.num_ctx`, `/api/ps` preflight and `prompt_eval_count` truncation auditing, and `content` JSON fallback with control-char sanitization).
+- **Autonomous Worker Loop & PR Creation *(Phase 2 — Implemented)*:** Executes the full `cmd/graft-worker` lifecycle—heartbeat renewal, AST analysis, bounded `search_replace` and offline sandbox testing, post-test diff re-validation (`<= 1 MiB`, no symlink mode `120000`), redacted failure diagnostics, host-side branch push, and GitHub Pull Request creation.
+- **Real-Time Telemetry & Dashboard *(Phase 3 — Next)*:** Streams redacted sandbox and LLM logs via Redis Pub/Sub (`graft:telemetry`) and Server-Sent Events (SSE) to a React dashboard.
 - **Evaluation Harness *(Phase 4 — Planned)*:** Benchmarks `Pass@1`, latency, and token usage on a curated mini SWE-bench suite.
 
 ## Tech Stack
@@ -39,7 +40,7 @@ Packages under `internal/` are introduced incrementally as each Phase 1–3 issu
 ```text
 cmd/
   graft-api/        # Control Plane HTTP API, webhook ingestion & stale-job reaper (Phase 1 — Implemented)
-  graft-worker/     # Worker CLI bootstrap (Phase 1); full job consumer & agent loop (Phase 2)
+  graft-worker/     # End-to-end job consumer, sandbox runner & autonomous agent worker (Phase 2 — Implemented)
 internal/
   buildinfo/        # Compile-time version metadata (-ldflags) (Phase 1 — Implemented)
   config/           # Environment configuration loader & validation (Phase 1 — Implemented)
@@ -49,10 +50,10 @@ internal/
   webhook/          # HMAC-SHA256 verification, deduplication & fork guard (Phase 1 — Implemented)
   hostgit/          # Hardened host-side Git workspace manager & diff pre-scanner (Phase 1 — Implemented)
   sandbox/          # Direct Moby Docker SDK SandboxManager & workspace transports (Phase 1 — Implemented)
-  ast/              # Pure-Go gotreesitter ASTIndexer & Repo Map scoper (Phase 2 — Planned)
-  mcp/              # In-process MCP JSON-RPC tools & path/diff guardrails (Phase 2 — Planned)
-  llm/              # Dual-transport LLMClient (OpenAI v1 & Ollama /api/chat) (Phase 2 — Planned)
-  agent/            # Plan, search_replace, test & repair state loop (Phase 2 — Planned)
+  ast/              # Pure-Go gotreesitter ASTIndexer & token-budgeted Repo Map scoper (Phase 2 — Implemented)
+  mcp/              # In-process MCP JSON-RPC tools, path/diff guardrails & search_replace (Phase 2 — Implemented)
+  llm/              # Dual-transport LLMClient (OpenAI v1 & Ollama /api/chat) & JSON sanitizer (Phase 2 — Implemented)
+  agent/            # Worker agent loop, post-test diff validator & GitHub PR opener (Phase 2 — Implemented)
   telemetry/        # Log truncation, secret redaction & SSE gateway (Phase 3 — Planned)
 web/                # React + TypeScript + Tailwind CSS dashboard (Phase 3 — Planned)
 docs/               # Architecture RFC, Spikes, ADRs, Requirements, Threat Model & Standards
@@ -65,7 +66,7 @@ Requires **Go `1.27+`** and a local **Docker Engine** (for Compose services and 
 ```bash
 cp .env.example .env
 docker compose up -d
-CGO_ENABLED=0 go build ./cmd/...
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./cmd/...
 go test -short ./...
 golangci-lint run ./...
 ```
@@ -90,6 +91,6 @@ Start with the [Documentation Hub](./docs/README.md) for the full pre-implementa
 
 1. **Phase 0 — Architecture & Technical Spikes (Completed):** [Spikes 001–003](./docs/spikes/README.md), [Spike Learnings](./docs/spikes/learnings.md), [ADRs 001–005](./docs/adr/README.md), [Threat Model](./docs/threat-model.md), and [Requirements](./docs/requirements.md) frozen.
 2. **Phase 1 — Control Plane & Sandbox Core (Completed — `v0.1.0`):** GitHub webhook ingestion, PostgreSQL schema (`sqlc`), Redis Streams queue & stale-job reaper, in-memory GitHub App `TokenManager`, hardened host-side Git workspace manager (`internal/hostgit`), and direct Docker Engine SDK `SandboxManager` (`internal/sandbox`).
-3. **Phase 2 — Agent Runtime, Tree-sitter & MCP (Next):** Build the pure-Go `gotreesitter` AST repository indexer, MCP tool server/client, diff validator guardrails, unified `LLMClient` agent loop (Cloud `v1/chat/completions` & Ollama `/api/chat`), and end-to-end `cmd/graft-worker` runner.
-4. **Phase 3 — SSE Telemetry & Dashboard:** Add Redis Pub/Sub log streaming, SSE gateway, and the React/Tailwind live job & diff UI.
+3. **Phase 2 — Agent Runtime, Tree-sitter & MCP (Completed — `v0.2.0`):** Pure-Go `gotreesitter` AST repository indexer and token-budgeted Repo Map (`internal/ast`), in-process MCP JSON-RPC tool server with path/symlink/diff guardrails and `search_replace` engine (`internal/mcp`), dual-transport `LLMClient` with truncation audit and JSON sanitizer (`internal/llm`), and end-to-end `cmd/graft-worker` autonomous agent loop with post-test diff re-validation and GitHub PR creation (`internal/agent`).
+4. **Phase 3 — SSE Telemetry & Dashboard (Next):** Add Redis Pub/Sub log streaming, SSE gateway, and the React/Tailwind live job & diff UI.
 5. **Phase 4 — Mini SWE-bench Evaluation:** Run controlled evaluations across local Ollama and cloud models and record findings in [Benchmarks](./docs/benchmarks.md).
