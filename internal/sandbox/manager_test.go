@@ -54,6 +54,7 @@ type removeCall struct {
 type tarEntry struct {
 	name string
 	mode int64
+	body []byte
 }
 
 func (m *mockDockerAPI) ContainerCreate(_ context.Context, opts client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
@@ -106,10 +107,11 @@ func (m *mockDockerAPI) CopyToContainer(_ context.Context, _ string, opts client
 		if err != nil {
 			return client.CopyToContainerResult{}, err
 		}
-		entries = append(entries, tarEntry{name: hdr.Name, mode: hdr.Mode})
-		if _, err := io.Copy(io.Discard, tr); err != nil {
+		body, err := io.ReadAll(tr)
+		if err != nil {
 			return client.CopyToContainerResult{}, err
 		}
+		entries = append(entries, tarEntry{name: hdr.Name, mode: hdr.Mode, body: body})
 	}
 
 	m.mu.Lock()
@@ -887,4 +889,186 @@ func TestCreateContainerErrorCleansStagingDirAndUtilities(t *testing.T) {
 	if got := truncateStderr(longErr); !strings.HasSuffix(got, "... [truncated]") {
 		t.Fatalf("truncateStderr did not truncate: len=%d", len(got))
 	}
+}
+
+func TestSandboxWriteFile(t *testing.T) {
+	t.Parallel()
+
+	t.Run("nested file streams parent dirs and payload", func(t *testing.T) {
+		t.Parallel()
+
+		srcDir := t.TempDir()
+		mock := &mockDockerAPI{}
+		mgr, err := NewManager(defaultSandboxCfg(), WithDockerClient(mock), WithTransport(TransportCopy))
+		if err != nil {
+			t.Fatalf("NewManager: %v", err)
+		}
+		sbx, err := mgr.Create(t.Context(), CreateRequest{
+			JobID:     "job-write-ok",
+			Image:     "graft-sandbox:latest",
+			SourceDir: srcDir,
+		})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+
+		// Reset tar entries captured during Create.
+		mock.mu.Lock()
+		mock.tarEntries = nil
+		mock.mu.Unlock()
+
+		want := []byte("package math\n\nfunc Add(a, b int) int { return a + b }\n")
+		if err := sbx.WriteFile(t.Context(), "pkg/math/add.go", want); err != nil {
+			t.Fatalf("WriteFile: %v", err)
+		}
+
+		mock.mu.Lock()
+		entries := append([]tarEntry(nil), mock.tarEntries...)
+		mock.mu.Unlock()
+
+		if len(entries) != 3 {
+			t.Fatalf("got %d tar entries %+v, want 3 (pkg/, pkg/math/, pkg/math/add.go)", len(entries), entries)
+		}
+		if entries[0].name != "pkg/" || entries[1].name != "pkg/math/" {
+			t.Fatalf("unexpected parent dir entries: %+v", entries[:2])
+		}
+		if entries[2].name != "pkg/math/add.go" || entries[2].mode != 0o644 || !bytes.Equal(entries[2].body, want) {
+			t.Fatalf("unexpected file entry: name=%q mode=%o body=%q", entries[2].name, entries[2].mode, entries[2].body)
+		}
+	})
+
+	t.Run("validation and error paths", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []struct {
+			name          string
+			relPath       string
+			content       []byte
+			closeFirst    bool
+			copyErr       error
+			wantErr       error
+			wantErrSubstr string
+		}{
+			{
+				name:          "empty path",
+				relPath:       "   ",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "must not be empty",
+			},
+			{
+				name:          "control char in path",
+				relPath:       "a\x00b.go",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "control characters",
+			},
+			{
+				name:          "absolute path",
+				relPath:       "/etc/passwd",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "must be relative",
+			},
+			{
+				name:          "windows drive path",
+				relPath:       `C:\Windows\win.ini`,
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "must be relative",
+			},
+			{
+				name:          "traversal path",
+				relPath:       "pkg/../../secret.txt",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "path traversal",
+			},
+			{
+				name:          "trailing slash directory",
+				relPath:       "pkg/",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "must not be a directory",
+			},
+			{
+				name:          "dot git path",
+				relPath:       ".git/hooks/pre-commit",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "restricted .git",
+			},
+			{
+				name:          "dot git short alias",
+				relPath:       "GIT~1/config",
+				content:       []byte("x"),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "restricted .git",
+			},
+			{
+				name:          "content exceeds 256 KiB cap",
+				relPath:       "big.txt",
+				content:       bytes.Repeat([]byte("a"), MaxWriteFileBytes+1),
+				wantErr:       ErrInvalidInput,
+				wantErrSubstr: "exceeds",
+			},
+			{
+				name:          "closed sandbox",
+				relPath:       "main.go",
+				content:       []byte("x"),
+				closeFirst:    true,
+				wantErr:       ErrSandboxClosed,
+				wantErrSubstr: "closed",
+			},
+			{
+				name:          "docker copy error",
+				relPath:       "main.go",
+				content:       []byte("x"),
+				copyErr:       errors.New("daemon unavailable"),
+				wantErrSubstr: "copy file",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				srcDir := t.TempDir()
+				mock := &mockDockerAPI{}
+				mgr, err := NewManager(defaultSandboxCfg(), WithDockerClient(mock), WithTransport(TransportCopy))
+				if err != nil {
+					t.Fatalf("NewManager: %v", err)
+				}
+				sbx, err := mgr.Create(t.Context(), CreateRequest{
+					JobID:     "job-write-err",
+					Image:     "graft-sandbox:latest",
+					SourceDir: srcDir,
+				})
+				if err != nil {
+					t.Fatalf("Create: %v", err)
+				}
+				if tc.closeFirst {
+					if err := sbx.Close(t.Context()); err != nil {
+						t.Fatalf("Close: %v", err)
+					}
+				}
+				if tc.copyErr != nil {
+					mock.mu.Lock()
+					mock.copyErr = tc.copyErr
+					mock.mu.Unlock()
+				}
+
+				err = sbx.WriteFile(t.Context(), tc.relPath, tc.content)
+				if err == nil {
+					t.Fatalf("WriteFile(%q) succeeded, want error %q", tc.relPath, tc.wantErrSubstr)
+				}
+				if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+					t.Fatalf("WriteFile(%q) err = %v, want errors.Is(_, %v)", tc.relPath, err, tc.wantErr)
+				}
+				if !strings.Contains(err.Error(), tc.wantErrSubstr) {
+					t.Fatalf("WriteFile(%q) err = %q, want substring %q", tc.relPath, err.Error(), tc.wantErrSubstr)
+				}
+			})
+		}
+	})
 }

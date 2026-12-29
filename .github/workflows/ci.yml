@@ -73,7 +73,7 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p bin
-          go build -trimpath -o bin/ ./cmd/...
+          go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/...
           max_bytes=$((35 * 1024 * 1024))
           for bin_path in bin/graft-api bin/graft-worker; do
             size_bytes="$(stat -c%s "${bin_path}")"
@@ -192,6 +192,70 @@ jobs:
           CGO_ENABLED: "1"
           TEST_SANDBOX_IMAGE: graft-sandbox-test:latest
         run: go test -race -v -count=1 ./internal/hostgit/... ./internal/sandbox/...
+
+      - name: Verify zero orphan sandbox containers
+        run: |
+          orphans="$(docker ps -aq --filter label=graft.managed=true)"
+          if [ -n "${orphans}" ]; then
+            echo "Orphan sandbox containers detected:" >&2
+            docker ps -a --filter label=graft.managed=true >&2
+            exit 1
+          fi
+
+  agent-e2e:
+    name: End-to-End Agent Pipeline Integration Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: graft
+          POSTGRES_PASSWORD: graft
+          POSTGRES_DB: graft_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U graft -d graft_e2e"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache: true
+
+      - name: Build Go sandbox E2E fixture image
+        run: |
+          docker build -t graft-e2e-go-sandbox:latest - <<'EOF'
+          FROM golang:1.27-alpine
+          RUN apk add --no-cache git
+          ENV HOME=/tmp GOCACHE=/tmp/go-build GOPATH=/tmp/gopath
+          WORKDIR /workspace
+          EOF
+
+      - name: Run full E2E agent pipeline test with race detector
+        env:
+          CGO_ENABLED: "1"
+          TEST_DATABASE_URL: postgres://graft:graft@127.0.0.1:5432/graft_e2e?sslmode=disable
+          TEST_REDIS_ADDR: 127.0.0.1:6379
+          TEST_SANDBOX_IMAGE: graft-e2e-go-sandbox:latest
+        run: go test -race -v -count=1 -run TestE2E ./internal/agent/...
 
       - name: Verify zero orphan sandbox containers
         run: |

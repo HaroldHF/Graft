@@ -14,6 +14,8 @@ const (
 	WorkspaceMountPath = "/workspace"
 	// MaxDiffBytes is the maximum unified diff size extracted from a sandbox (1 MiB).
 	MaxDiffBytes = 1 << 20
+	// MaxWriteFileBytes is the maximum single-file payload written into /workspace (256 KiB).
+	MaxWriteFileBytes = 256 * 1024
 	// DefaultCleanupTimeout bounds forced container teardown on Close/timeout.
 	DefaultCleanupTimeout = 15 * time.Second
 	// DefaultExecTimeout is applied when ExecRequest.Timeout is zero.
@@ -64,6 +66,11 @@ type Sandbox interface {
 	// timeout or context expires during execution, the sandbox is immediately
 	// torn down via Close before returning an error (ADR-002).
 	Exec(ctx context.Context, req ExecRequest) (ExecResult, error)
+
+	// WriteFile writes content to workspace-relative relPath inside /workspace
+	// via CopyToContainer without invoking a container shell, validating path
+	// containment and enforcing MaxWriteFileBytes (256 KiB).
+	WriteFile(ctx context.Context, relPath string, content []byte) error
 
 	// ExtractDiff extracts a unified diff of working tree changes against the
 	// clean container-local baseline, enforcing the 1 MiB MaxDiffBytes cap.
